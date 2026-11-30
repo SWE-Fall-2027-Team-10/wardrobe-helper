@@ -11,6 +11,7 @@ import { useAuth } from '../AuthContext';
 import HomeScreen from '../screens/home/HomeScreen';
 import ClothingScreen from '../screens/wardrobe/ClothingScreen';
 import OutfitsScreen from '../screens/wardrobe/OutfitsScreen';
+import StoreSearchScreen from '../screens/store/StoreSearchScreen';
 import AIWardrobeHelperScreen from '../screens/AI/AIHub';
 
 const Tab = createBottomTabNavigator();
@@ -74,6 +75,11 @@ export default function MainTabs() {
         name="Outfits"
         component={OutfitsScreen}
         options={{ title: 'Your Outfits', tabBarLabel: 'Outfits', tabBarIcon: tabIcon('🧥') }}
+      />
+      <Tab.Screen
+        name="Store"
+        component={StoreSearchScreen}
+        options={{ title: 'Store Search', tabBarLabel: 'Store', tabBarIcon: tabIcon('🛍️') }}
       />
       <Tab.Screen
         name="AI Hub"
