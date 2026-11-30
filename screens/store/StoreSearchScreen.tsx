@@ -21,6 +21,7 @@ import {
 	errorMessage,
 	STORE_CATEGORIES,
 	StoreCategory,
+	StoreGender,
 	StoreProduct,
 	StoreSort,
 } from "../../lib/api";
@@ -29,6 +30,12 @@ const SORTS: { value: StoreSort; label: string }[] = [
 	{ value: "relevance", label: "Best match" },
 	{ value: "price_asc", label: "Price: low to high" },
 	{ value: "price_desc", label: "Price: high to low" },
+];
+
+const GENDERS: { value: StoreGender | null; label: string }[] = [
+	{ value: null, label: "All" },
+	{ value: "women", label: "Women" },
+	{ value: "men", label: "Men" },
 ];
 
 const SUGGESTIONS = ["Shirt", "Jacket", "Dress", "Sneakers", "Watch"];
@@ -45,12 +52,34 @@ const STORES: { name: string; url: (q: string) => string }[] = [
 const formatPrice = (price: number | null) =>
 	price === null ? "See store for price" : `$${price.toFixed(2)}`;
 
-type Search = { q: string; category: StoreCategory | null; sort: StoreSort };
+type Search = {
+	q: string;
+	category: StoreCategory | null;
+	gender: StoreGender | null;
+	sort: StoreSort;
+};
+
+// What to type into a real store's search box. Like the server, the picked tab replaces
+// any "men" or "women" in the search.
+const storeQuery = ({ q, category, gender }: Search) =>
+	[
+		gender ? `${gender}'s` : "",
+		gender
+			? q
+					.replace(/\b(women|woman|men|man|ladies|female|male)(['’]?s)?(?![a-z0-9])/gi, " ")
+					.replace(/\s+/g, " ")
+					.trim()
+			: q,
+		category ?? "",
+	]
+		.filter(Boolean)
+		.join(" ");
 
 export default function StoreSearchScreen() {
 	const theme = useTheme();
 	const [q, setQ] = useState("");
 	const [category, setCategory] = useState<StoreCategory | null>(null);
+	const [gender, setGender] = useState<StoreGender | null>(null);
 	const [sort, setSort] = useState<StoreSort>("relevance");
 	const [maxPrice, setMaxPrice] = useState("");
 	const [products, setProducts] = useState<StoreProduct[]>([]);
@@ -71,7 +100,7 @@ export default function StoreSearchScreen() {
 	// Searches with the current filters. `changes` holds whatever was just tapped, because
 	// React updates state after this function has already run.
 	const search = async (changes: Partial<Search> = {}) => {
-		const next: Search = { q: q.trim(), category, sort, ...changes };
+		const next: Search = { q: q.trim(), category, gender, sort, ...changes };
 		Keyboard.dismiss();
 		const id = ++latestSearch.current;
 
@@ -110,6 +139,10 @@ export default function StoreSearchScreen() {
 	const pickCategory = (value: StoreCategory | null) => {
 		setCategory(value);
 		void search({ category: value });
+	};
+	const pickGender = (value: StoreGender | null) => {
+		setGender(value);
+		void search({ gender: value });
 	};
 	const pickSort = (value: StoreSort) => {
 		setSort(value);
@@ -184,6 +217,41 @@ export default function StoreSearchScreen() {
 			<Text style={{ color: theme.textMuted }}>
 				Find new pieces for your wardrobe.
 			</Text>
+
+			<View
+				accessibilityRole="tablist"
+				style={[
+					styles.tabs,
+					{
+						backgroundColor: theme.surface,
+						borderColor: theme.border,
+					},
+				]}
+			>
+				{GENDERS.map((g) => (
+					<Pressable
+						key={g.label}
+						onPress={() => pickGender(g.value)}
+						accessibilityRole="tab"
+						accessibilityState={{ selected: gender === g.value }}
+						style={[
+							styles.tab,
+							gender === g.value && {
+								backgroundColor: theme.primary,
+							},
+						]}
+					>
+						<Text
+							style={{
+								color: gender === g.value ? "#fff" : theme.text,
+								fontWeight: "600",
+							}}
+						>
+							{g.label}
+						</Text>
+					</Pressable>
+				))}
+			</View>
 
 			<View style={styles.searchRow}>
 				<TextInput
@@ -264,11 +332,7 @@ export default function StoreSearchScreen() {
 							chip(`${store.name} ↗`, false, () =>
 								open(
 									store.url(
-										encodeURIComponent(
-											[searched.q, searched.category]
-												.filter(Boolean)
-												.join(" "),
-										),
+										encodeURIComponent(storeQuery(searched)),
 									),
 								),
 							),
@@ -391,6 +455,19 @@ const styles = StyleSheet.create({
 	header: { gap: 12 },
 	heading: { fontSize: 26, fontWeight: "700" },
 	subheading: { fontSize: 18, fontWeight: "600", marginTop: 6 },
+	tabs: {
+		flexDirection: "row",
+		borderWidth: 1,
+		borderRadius: 10,
+		padding: 3,
+		gap: 3,
+	},
+	tab: {
+		flex: 1,
+		alignItems: "center",
+		paddingVertical: 9,
+		borderRadius: 8,
+	},
 	searchRow: { flexDirection: "row", gap: 8 },
 	input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 15 },
 	button: {

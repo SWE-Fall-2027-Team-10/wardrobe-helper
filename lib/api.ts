@@ -98,6 +98,7 @@ export type SharedOutfit = {
 // Store search. Keep STORE_CATEGORIES the same as CATEGORIES in server/src/storeSearch.js.
 export const STORE_CATEGORIES = ["Tops", "Outerwear", "Dresses", "Shoes", "Bags", "Jewelry", "Watches", "Sunglasses"] as const;
 export type StoreCategory = (typeof STORE_CATEGORIES)[number];
+export type StoreGender = "women" | "men";
 export type StoreSort = "relevance" | "price_asc" | "price_desc";
 
 export type StoreProduct = {
@@ -114,6 +115,7 @@ export type StoreProduct = {
 export type StoreSearchInput = {
 	q: string;
 	category: StoreCategory | null;
+	gender: StoreGender | null; // null means both
 	sort: StoreSort;
 	maxPrice?: number;
 };
@@ -449,7 +451,7 @@ export const api = {
 
 	// Store search. source "demo" means sample products, not real store listings.
 	store: {
-		search: ({ q, category, sort, maxPrice }: StoreSearchInput) =>
+		search: ({ q, category, gender, sort, maxPrice }: StoreSearchInput) =>
 			request<{
 				source: "live" | "demo";
 				products: StoreProduct[];
@@ -457,6 +459,7 @@ export const api = {
 			}>(
 				`/store/search?q=${encodeURIComponent(q)}&sort=${sort}` +
 					(category ? `&category=${category}` : "") +
+					(gender ? `&gender=${gender}` : "") +
 					(maxPrice !== undefined ? `&max_price=${maxPrice}` : ""),
 			),
 	},

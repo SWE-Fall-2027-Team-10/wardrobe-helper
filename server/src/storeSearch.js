@@ -6,6 +6,7 @@
 // The key stays on the server, so it never ends up inside the mobile app.
 
 const CATEGORIES = ['Tops', 'Outerwear', 'Dresses', 'Shoes', 'Bags', 'Jewelry', 'Watches', 'Sunglasses'];
+const GENDERS = ['women', 'men'];
 const SORTS = ['relevance', 'price_asc', 'price_desc'];
 const MAX_RESULTS = 40;
 const TIMEOUT_MS = 8000;
@@ -49,6 +50,32 @@ const COLOR_WORDS = new Set([
   'black', 'white', 'gray', 'red', 'blue', 'navy', 'green', 'yellow', 'orange', 'purple', 'pink',
   'brown', 'beige', 'tan', 'gold', 'silver',
 ]);
+
+// ---- Men / women ----
+
+const GENDER_WORDS = {
+  women: /\b(women|womens|woman|womans|ladies|female)\b/i,
+  men: /\b(men|mens|man|mans|male)\b/i, // \b means a whole word, so this does not match "women"
+};
+const GENDER_WORDS_IN_QUERY = /\b(women|woman|men|man|ladies|female|male)(['’]?s)?(?![a-z0-9])/gi;
+
+// The gender some text names, or null when it names neither or both.
+function genderOf(text) {
+  const women = GENDER_WORDS.women.test(text);
+  const men = GENDER_WORDS.men.test(text);
+  if (women === men) return null;
+  return women ? 'women' : 'men';
+}
+
+// The tab decides, so with Men picked "women's jacket" is searched as "jacket" for men.
+const withoutGender = (q) => q.replace(GENDER_WORDS_IN_QUERY, ' ').replace(/\s+/g, ' ').trim();
+
+// Items that name no gender (many watches and sunglasses) are shown under both.
+function matchesGender(product, gender) {
+  const named = genderOf(`${product.title} ${product.keywords}`)
+    || (product.category === 'Dresses' ? 'women' : null); // the sample dresses often do not say
+  return !named || named === gender;
+}
 
 // Only https links are passed on, so a bad listing can't make the app open something unexpected.
 function httpsUrl(value) {
@@ -162,8 +189,9 @@ function matchesQuery(product, q) {
   return words.length > 0 && words.every((w) => ` ${text}`.includes(` ${w}`) || (w === 'shirt' && text.includes(w)));
 }
 
-async function searchDemo({ q, category }) {
-  const catalog = await getDemoCatalog();
+async function searchDemo({ q, category, gender }) {
+  const all = await getDemoCatalog();
+  const catalog = gender ? all.filter((p) => matchesGender(p, gender)) : all;
   const find = (text) =>
     catalog.filter((p) => (!category || p.category === category) && (!text || matchesQuery(p, text)));
   const products = find(q);
@@ -212,10 +240,13 @@ function categoryFor(title, q) {
 
 const liveCache = new Map();
 
-async function searchLive({ q, category, maxPrice }) {
+async function searchLive({ q, category, gender, maxPrice }) {
   // Adding "Shoes" to "white sneakers" makes Google's results worse, so the category is only added
   // when the search does not already name that kind of item.
-  const query = (q && category && guessCategory(q) === category ? [q] : [q, category]).filter(Boolean).join(' ');
+  const words = q && category && guessCategory(q) === category ? [q] : [q, category];
+  if (gender) words.unshift(`${gender}'s`);
+  if (!q && !category) words.push('clothing'); // only "men" or "women" was typed
+  const query = words.filter(Boolean).join(' ');
   const cacheKey = `${query.toLowerCase()}|${maxPrice ?? ''}`;
   const cached = liveCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cached.products;
@@ -245,6 +276,10 @@ async function searchLive({ q, category, maxPrice }) {
   return products;
 }
 
+// Google mixes in a few items for the other gender; drop the ones whose title says so.
+const keepGender = (products, gender) =>
+  gender ? products.filter((p) => [null, gender].includes(genderOf(p.title))) : products;
+
 // ---- Shared ----
 
 // Products without a price can't be compared, so a price limit hides them and sorting puts them last.
@@ -262,21 +297,22 @@ function filterAndSort(products, { maxPrice, sort }) {
 
 // Returns { source: 'live' | 'demo', products, similar }.
 // `similar` holds the same kind of item in other colors (sample catalog only).
-async function searchStores({ q = '', category = null, maxPrice = null, sort = 'relevance' }) {
+async function searchStores({ q = '', category = null, gender = null, maxPrice = null, sort = 'relevance' }) {
+  if (gender) q = withoutGender(q);
   let source = 'demo';
   let products = null;
   let similar = [];
 
   if (process.env.SERPAPI_KEY) {
     try {
-      products = await searchLive({ q, category, maxPrice });
+      products = keepGender(await searchLive({ q, category, gender, maxPrice }), gender);
       source = 'live';
     } catch (e) {
       // Fall back to the samples. `source` tells the app, so samples are never shown as real listings.
       console.error('Live store search failed, using the sample catalog:', e.message);
     }
   }
-  if (!products) ({ products, similar } = await searchDemo({ q, category }));
+  if (!products) ({ products, similar } = await searchDemo({ q, category, gender }));
 
   const prepare = (list) =>
     filterAndSort(list, { maxPrice, sort })
@@ -290,4 +326,4 @@ function clearCaches() {
   liveCache.clear();
 }
 
-module.exports = { searchStores, matchesQuery, guessCategory, categoryFor, clearCaches, CATEGORIES, SORTS };
+module.exports = { searchStores, matchesQuery, guessCategory, categoryFor, withoutGender, clearCaches, CATEGORIES, GENDERS, SORTS };

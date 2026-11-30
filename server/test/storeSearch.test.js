@@ -2,7 +2,7 @@
 // fetch is replaced with a fake, so these never touch the internet, the database, or a real key.
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert');
-const { searchStores, matchesQuery, guessCategory, categoryFor, clearCaches } = require('../src/storeSearch');
+const { searchStores, matchesQuery, guessCategory, categoryFor, withoutGender, clearCaches } = require('../src/storeSearch');
 
 const realFetch = global.fetch;
 const realKey = process.env.SERPAPI_KEY;
@@ -131,6 +131,43 @@ test('sends the price limit to the live service and remembers repeated searches'
   assert.strictEqual(lastUrl.searchParams.get('q'), 'black jacket');
   await searchStores({ q: 'Black Jacket', maxPrice: 40, sort: 'price_asc' });
   assert.strictEqual(calls.length, 1); // sorting again does not use up another search
+});
+
+test('men and women tabs only show matching sample items', async () => {
+  fakeStore.push({ id: 90, title: 'Rain Jacket Women', category: "women's clothing", price: 40, image: 'https://img.test/8.png' });
+  try {
+    assert.deepStrictEqual(titles(await searchStores({ q: 'jacket' })), ['Mens Cotton Jacket', 'Rain Jacket Women']);
+    assert.deepStrictEqual(titles(await searchStores({ q: 'jacket', gender: 'men' })), ['Mens Cotton Jacket']);
+    assert.deepStrictEqual(titles(await searchStores({ q: 'jacket', gender: 'women' })), ['Rain Jacket Women']);
+    // The tab wins over what was typed, and typing only the gender still works.
+    assert.deepStrictEqual(titles(await searchStores({ q: "women's jacket", gender: 'men' })), ['Mens Cotton Jacket']);
+    assert.ok(titles(await searchStores({ q: 'men', gender: 'men' })).includes('Blue Check Shirt'));
+    assert.deepStrictEqual(titles(await searchStores({ category: 'Dresses', gender: 'men' })), []);
+  } finally {
+    fakeStore.pop();
+  }
+});
+
+test('men and women tabs change the live search and drop items for the other gender', async () => {
+  process.env.SERPAPI_KEY = 'test-key';
+  serp.shopping_results.push({ title: "Women's Shirt", product_id: 'c', extracted_price: 9, source: 'Shop' });
+  try {
+    const men = await searchStores({ q: "women's shirt", gender: 'men' });
+    assert.strictEqual(lastUrl.searchParams.get('q'), "men's shirt");
+    assert.deepStrictEqual(titles(men), ['Real Shirt', 'Unsafe Shirt']);
+    assert.ok(titles(await searchStores({ q: 'shirt', gender: 'women' })).includes("Women's Shirt"));
+    assert.strictEqual(lastUrl.searchParams.get('q'), "women's shirt");
+    await searchStores({ q: 'men', gender: 'men' });
+    assert.strictEqual(lastUrl.searchParams.get('q'), "men's clothing");
+  } finally {
+    serp.shopping_results.pop();
+  }
+});
+
+test('gender words are removed without harming other words', () => {
+  assert.strictEqual(withoutGender("Men's black jacket"), 'black jacket');
+  assert.strictEqual(withoutGender('womens shoes'), 'shoes');
+  assert.strictEqual(withoutGender('mandarin collar shirt'), 'mandarin collar shirt');
 });
 
 test('guesses a category from the words in a name', () => {

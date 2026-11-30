@@ -36,7 +36,7 @@ All JSON. Protected routes need the header `Authorization: Bearer <token>` (the 
 | POST | /api/clothing | UC-05 Upload Clothing | (protected) name, category required; color, size, brand, image_url |
 | GET | /api/clothing | UC-06 Search/Filter | (protected) optional `q`, `category`, `color` |
 | DELETE | /api/clothing/:id | Remove clothing | (protected) |
-| GET | /api/store/search | Store Search | (protected, verified) `q` or `category` required; optional `max_price`, `sort` (relevance/price_asc/price_desc). Returns `{ source, products, similar }`; `similar` is the same kind of item in other colors when the search names one. `source` is `live` when `SERPAPI_KEY` is set in `.env`, otherwise `demo` (sample products, not real listings). Tests: `npm test` |
+| GET | /api/store/search | Store Search | (protected, verified) `q` or `category` required; optional `gender` (men/women), `max_price`, `sort` (relevance/price_asc/price_desc). Returns `{ source, products, similar }`; `similar` is the same kind of item in other colors when the search names one. `source` is `live` when `SERPAPI_KEY` is set in `.env`, otherwise `demo` (sample products, not real listings). Tests: `npm test` |
 
 ## How sessions work
 Login creates a random token. The database stores only its SHA-256 hash in the `Sessions` table with an `expires_at` time (`SESSION_HOURS`, default 24). Logout deletes the row, and expired sessions are rejected.
