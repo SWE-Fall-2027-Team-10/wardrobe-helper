@@ -31,6 +31,12 @@ const shortcuts = [
 		screen: "AI Hub",
 		emoji: "✨",
 	},
+	{
+		label: "Community",
+		description: "See outfits others share",
+		screen: "Community",
+		emoji: "🌎",
+	},
 ];
 
 // Home Screen

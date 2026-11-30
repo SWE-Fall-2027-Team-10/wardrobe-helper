@@ -19,6 +19,7 @@ import ChangeEmailScreen from './screens/settings/ChangeEmailScreen';
 import TwoFactorScreen from './screens/settings/TwoFactorScreen';
 import ProfileScreen from './screens/settings/ProfileScreen';
 import CreateOutfitScreen from './screens/wardrobe/CreateOutfitScreen';
+import CommunityScreen from './screens/community/CommunityScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -88,6 +89,7 @@ function MyStack() {
             component={CreateOutfitScreen}
             options={{ title: 'Create New Outfit' }}
           />
+          <Stack.Screen name="Community" component={CommunityScreen} />
         </>
       )}
     </Stack.Navigator>

@@ -43,6 +43,11 @@ Login creates a random token. The database stores only its SHA-256 hash in the `
 ## Connecting the Expo app
 From the phone, `localhost` is the phone itself. Use your computer's local IP, e.g. `http://192.168.1.20:3000/api`, as the base URL in the app.
 
+## Outfit sharing
+Marking an outfit Public (`POST /api/sharing/:outfitId`) puts it in the Community feed, which every verified user can see. Private or removed shares are never shown.
+
+`GET /api/sharing/feed` (protected, verified) returns `{ outfits, next_before }`, newest first, 20 per page; pass `?before=<next_before>` for the next page. It sends the owner's first name and last initial, and each item's name, category, color, brand and https picture. It never sends emails or clothing sizes. Tests: `npm test`.
+
 ## Roles
 `Users.role` is `'user'` by default. `requireRole('admin')` in `src/auth.js` is ready if an admin-only route is ever needed.
 
