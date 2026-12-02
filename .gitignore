@@ -42,11 +42,10 @@ yarn-error.*
 
 # Private environment files
 .env
+server/.env
 .env.*
 !.env.example
-server/.env
-server/.env.*
-!server/.env.example
 
 # Dependencies
+node_modules/
 server/node_modules/
