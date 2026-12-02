@@ -209,6 +209,7 @@ All requests and responses are JSON. Protected routes need the header `Authoriza
 | POST | `/api/clothing` | Add a clothing item (protected) | `name`, `category` required; `color`, `size`, `brand`, `image_url` |
 | GET | `/api/clothing` | List, search, filter your clothing (protected) | optional `q`, `category`, `color` |
 | DELETE | `/api/clothing/:id` | Remove a clothing item (protected) | none |
+| GET | `/api/store/search` | Search for clothing to buy (protected) | `q` or `category` required; optional `gender` (`men`, `women`), `max_price`, `sort` (`relevance`, `price_asc`, `price_desc`) |
 
 ### Quick test from the terminal
 

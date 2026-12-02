@@ -21,6 +21,7 @@ app.use('/api/clothing', require('./routes/clothing'));
 app.use('/api/outfits', require('./routes/outfits'));
 app.use('/api/favorites', require('./routes/favorites'));
 app.use('/api/sharing', require('./routes/sharing'));
+app.use('/api/store', require('./routes/store'));
 app.use('/api/ai', require('./ai'));
 
 app.use((req, res) => {

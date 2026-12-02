@@ -95,6 +95,31 @@ export type SharedOutfit = {
 	shared_at: string;
 };
 
+// Store search. Keep STORE_CATEGORIES the same as CATEGORIES in server/src/storeSearch.js.
+export const STORE_CATEGORIES = ["Tops", "Outerwear", "Dresses", "Shoes", "Bags", "Jewelry", "Watches", "Sunglasses"] as const;
+export type StoreCategory = (typeof STORE_CATEGORIES)[number];
+export type StoreGender = "women" | "men";
+export type StoreSort = "relevance" | "price_asc" | "price_desc";
+
+export type StoreProduct = {
+	id: string;
+	title: string;
+	brand: string | null;
+	category: string | null;
+	price: number | null; // US dollars
+	image_url: string | null;
+	store: string;
+	url: string | null;
+};
+
+export type StoreSearchInput = {
+	q: string;
+	category: StoreCategory | null;
+	gender: StoreGender | null; // null means both
+	sort: StoreSort;
+	maxPrice?: number;
+};
+
 export type RegisterInput = {
 	first_name: string;
 	last_name: string;
@@ -422,6 +447,21 @@ export const api = {
 			request(`/favorites/${id}`, {
 				method: "DELETE",
 			}),
+	},
+
+	// Store search. source "demo" means sample products, not real store listings.
+	store: {
+		search: ({ q, category, gender, sort, maxPrice }: StoreSearchInput) =>
+			request<{
+				source: "live" | "demo";
+				products: StoreProduct[];
+				similar: StoreProduct[]; // same kind of item in other colors
+			}>(
+				`/store/search?q=${encodeURIComponent(q)}&sort=${sort}` +
+					(category ? `&category=${category}` : "") +
+					(gender ? `&gender=${gender}` : "") +
+					(maxPrice !== undefined ? `&max_price=${maxPrice}` : ""),
+			),
 	},
 
 	// Outfit sharing
