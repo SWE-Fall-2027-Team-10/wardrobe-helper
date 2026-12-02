@@ -3,6 +3,67 @@ const db = require("../db");
 const { requireAuth, requireVerified } = require("../auth");
 const router = express.Router();
 router.use(requireAuth, requireVerified); // only verified accounts can use these routes
+
+const FEED_PAGE = 20;
+
+// Other people's phones load these pictures, so only https ones are passed on.
+const httpsOnly = (url) => (/^https:\/\//i.test(url || "") ? url : null);
+
+// GET /api/sharing/feed?before=123  Everyone's public outfits, newest first.
+// `before` is the share_id the previous page ended on. Columns are listed one by one so that private
+// details (email, clothing size) are never sent to other users.
+router.get("/feed", async (req, res, next) => {
+	const { before } = req.query;
+	if (
+		before !== undefined &&
+		(typeof before !== "string" ||
+			!/^[1-9]\d*$/.test(before) ||
+			!Number.isSafeInteger(Number(before)))
+	)
+		return res.status(400).json({ error: "Invalid page." });
+	try {
+		// Asks for one more than a page holds, to know whether there is another page.
+		const [rows] = await db.query(
+			`SELECT s.share_id, s.outfit_id, s.user_id, s.shared_at, o.outfit_name, o.description, u.first_name, u.last_name
+			   FROM Shared_Outfits s
+			   JOIN Outfits o ON o.outfit_id = s.outfit_id AND o.user_id = s.user_id
+			   JOIN Users u ON u.user_id = s.user_id
+			  WHERE s.visibility = 'public' AND u.verified = TRUE ${before ? "AND s.share_id < ?" : ""}
+			  ORDER BY s.share_id DESC LIMIT ?`,
+			before ? [Number(before), FEED_PAGE + 1] : [FEED_PAGE + 1],
+		);
+		const page = rows.slice(0, FEED_PAGE);
+		if (!page.length) return res.json({ outfits: [], next_before: null });
+
+		const ids = page.map((s) => s.outfit_id);
+		const [items] = await db.query(
+			`SELECT oi.outfit_id, c.clothing_id, c.name, c.category, c.color, c.brand, c.image_url
+			   FROM Outfit_Items oi
+			   JOIN Clothing c ON c.clothing_id = oi.clothing_id
+			  WHERE oi.outfit_id IN (${ids.map(() => "?").join(",")})
+			  ORDER BY oi.outfit_item_id`,
+			ids,
+		);
+		res.json({
+			outfits: page.map((s) => ({
+				share_id: s.share_id,
+				outfit_id: s.outfit_id,
+				outfit_name: s.outfit_name,
+				description: s.description,
+				shared_at: s.shared_at,
+				owner_name: `${s.first_name} ${s.last_name[0] ?? ""}`.trim() + (s.last_name ? "." : ""),
+				is_mine: s.user_id === req.user.user_id,
+				items: items
+					.filter((i) => i.outfit_id === s.outfit_id)
+					.map(({ outfit_id, ...i }) => ({ ...i, image_url: httpsOnly(i.image_url) })),
+			})),
+			next_before: rows.length > FEED_PAGE ? page[page.length - 1].share_id : null,
+		});
+	} catch (e) {
+		next(e);
+	}
+});
+
 router.get("/", async (req, res, next) => {
 	try {
 		const [rows] = await db.query(

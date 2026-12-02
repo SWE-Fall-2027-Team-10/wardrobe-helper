@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import {
 	ActivityIndicator,
+	Alert,
 	Image,
 	Pressable,
 	ScrollView,
@@ -9,7 +10,8 @@ import {
 	TextInput,
 	View,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { ParamListBase, useFocusEffect, useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useTheme } from "../../themes/ThemeContext";
 import {
 	api,
@@ -21,6 +23,7 @@ import {
 
 export default function OutfitsScreen() {
 	const theme = useTheme();
+	const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
 	const [clothes, setClothes] = useState<Clothing[]>([]);
 	const [outfits, setOutfits] = useState<Outfit[]>([]);
 	const [shared, setShared] = useState<SharedOutfit[]>([]);
@@ -105,6 +108,16 @@ export default function OutfitsScreen() {
 			setBusy(false);
 		}
 	};
+	// Public outfits are shown to everyone, so make sure that is what the user wants.
+	const confirmPublic = (id: number) =>
+		Alert.alert(
+			"Share this outfit?",
+			"Everyone using the app will see its name, description, items and photos, with your first name and last initial.",
+			[
+				{ text: "Cancel", style: "cancel" },
+				{ text: "Share", onPress: () => void share(id, "public") },
+			],
+		);
 	const unshare = async (id: number) => {
 		setBusy(true);
 		setError("");
@@ -138,6 +151,14 @@ export default function OutfitsScreen() {
 			<Text style={{ color: theme.textMuted }}>
 				Combine clothing from your wardrobe into saved looks.
 			</Text>
+			<Pressable
+				onPress={() => navigation.navigate("Community")}
+				accessibilityRole="button"
+			>
+				<Text style={{ color: theme.primary, fontWeight: "600" }}>
+					🌎 See outfits others share
+				</Text>
+			</Pressable>
 			{error ? <Text style={styles.error}>{error}</Text> : null}
 			{message ? <Text style={styles.success}>{message}</Text> : null}
 			<View
@@ -262,14 +283,16 @@ export default function OutfitsScreen() {
 							</View>
 						))}
 						<Text style={{ color: theme.textMuted }}>
-							Sharing: {record?.visibility ?? "Not shared"}
+							{record?.visibility === "public"
+								? "Public: everyone can see this in Community"
+								: record
+									? "Private: only you can see this"
+									: "Not shared: only you can see this"}
 						</Text>
 						<View style={styles.actions}>
 							<Pressable
 								disabled={busy}
-								onPress={() =>
-									share(outfit.outfit_id, "public")
-								}
+								onPress={() => confirmPublic(outfit.outfit_id)}
 							>
 								<Text style={{ color: theme.primary }}>
 									Public

@@ -87,6 +87,18 @@ export type Outfit = {
 	created_at: string;
 };
 
+// An outfit in the Community feed
+export type FeedOutfit = {
+	share_id: number;
+	outfit_id: number;
+	outfit_name: string;
+	description: string | null;
+	shared_at: string;
+	owner_name: string; // first name and last initial
+	is_mine: boolean;
+	items: Pick<Clothing, "clothing_id" | "name" | "category" | "color" | "brand" | "image_url">[];
+};
+
 export type SharedOutfit = {
 	share_id: number;
 	outfit_id: number;
@@ -468,6 +480,12 @@ export const api = {
 
 	sharing: {
 		list: () => request<SharedOutfit[]>("/sharing"),
+
+		// Everyone's public outfits. Pass next_before from the last page to get the next one.
+		feed: (before?: number) =>
+			request<{ outfits: FeedOutfit[]; next_before: number | null }>(
+				`/sharing/feed${before !== undefined ? `?before=${before}` : ""}`,
+			),
 
 		set: (id: number, visibility: "public" | "private") =>
 			request(`/sharing/${id}`, {
