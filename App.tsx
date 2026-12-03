@@ -20,11 +20,12 @@ import TwoFactorScreen from './screens/settings/TwoFactorScreen';
 import ProfileScreen from './screens/settings/ProfileScreen';
 import CreateOutfitScreen from './screens/wardrobe/CreateOutfitScreen';
 import CommunityScreen from './screens/community/CommunityScreen';
+import WelcomeScreen from './screens/auth/WelcomeScreen';
 
 const Stack = createNativeStackNavigator();
 
 function MyStack() {
-  const { user } = useAuth();
+  const { user, showWelcome } = useAuth();
 
   return (
     <Stack.Navigator>
@@ -54,6 +55,12 @@ function MyStack() {
             options={{ title: 'Verify Email' }}
           />
         </>
+      ) : showWelcome ? (
+        <Stack.Screen
+          name="Welcome"
+          component={WelcomeScreen}
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
       ) : (
         <>
           <Stack.Screen

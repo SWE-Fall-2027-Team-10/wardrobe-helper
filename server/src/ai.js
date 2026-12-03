@@ -2,7 +2,9 @@ const express = require('express');
 const OpenAI = require('openai');
 
 const router = express.Router();
-const { requireAuth } = require('./auth');router.use(requireAuth)
+const { requireAuth } = require('./auth');
+
+router.use(requireAuth);
 
 function getOpenAI() {
   if (!process.env.OPENAI_API_KEY) {
