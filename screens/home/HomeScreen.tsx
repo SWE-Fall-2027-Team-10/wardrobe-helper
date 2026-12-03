@@ -26,10 +26,22 @@ const shortcuts = [
 		emoji: "🧥",
 	},
 	{
+		label: "Store Search",
+		description: "Find new pieces to buy",
+		screen: "Store",
+		emoji: "🛍️",
+	},
+	{
 		label: "AI Hub",
 		description: "AI Feature Hub",
 		screen: "AI Hub",
 		emoji: "✨",
+	},
+	{
+		label: "Community",
+		description: "See outfits others share",
+		screen: "Community",
+		emoji: "🌎",
 	},
 ];
 

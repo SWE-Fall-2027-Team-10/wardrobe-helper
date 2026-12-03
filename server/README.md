@@ -32,16 +32,22 @@ All JSON. Protected routes need the header `Authorization: Bearer <token>` (the 
 | PUT | /api/auth/2fa | Two-factor sign-in | (protected, verified) enabled (true/false), current_password |
 | DELETE | /api/auth/me | Delete account | (protected) password. Deletes the user and all their data (cascades) |
 | GET | /api/auth/me | UC-04 User Management | (protected) account + profile |
-| PUT | /api/auth/me | UC-04 User Management | (protected) any of first_name, last_name, date_of_birth, height, clothing_size, preferences, profile_image |
+| PUT | /api/auth/me | UC-04 User Management | (protected) any of first_name, last_name, date_of_birth (YYYY-MM-DD), height, chest, waist, hips, inseam (all in **cm**), shoe_size, clothing_size (XXS–XXXL), fit_preference (slim/regular/relaxed), measurement_unit (imperial/metric, display only), preferences, profile_image. Send `null` to clear an optional field. Returns `{ message, user }` with the updated profile. Databases from before measurements need `database/add_measurements.sql` run once |
 | POST | /api/clothing | UC-05 Upload Clothing | (protected) name, category required; color, size, brand, image_url |
 | GET | /api/clothing | UC-06 Search/Filter | (protected) optional `q`, `category`, `color` |
 | DELETE | /api/clothing/:id | Remove clothing | (protected) |
+| GET | /api/store/search | Store Search | (protected, verified) `q` or `category` required; optional `gender` (men/women), `max_price`, `sort` (relevance/price_asc/price_desc). Returns `{ source, products, similar }`; `similar` is the same kind of item in other colors when the search names one. `source` is `live` when `SERPAPI_KEY` is set in `.env`, otherwise `demo` (sample products, not real listings). Tests: `npm test` |
 
 ## How sessions work
 Login creates a random token. The database stores only its SHA-256 hash in the `Sessions` table with an `expires_at` time (`SESSION_HOURS`, default 24). Logout deletes the row, and expired sessions are rejected.
 
 ## Connecting the Expo app
 From the phone, `localhost` is the phone itself. Use your computer's local IP, e.g. `http://192.168.1.20:3000/api`, as the base URL in the app.
+
+## Outfit sharing
+Marking an outfit Public (`POST /api/sharing/:outfitId`) puts it in the Community feed, which every verified user can see. Private or removed shares are never shown.
+
+`GET /api/sharing/feed` (protected, verified) returns `{ outfits, next_before }`, newest first, 20 per page; pass `?before=<next_before>` for the next page. It sends the owner's first name and last initial, and each item's name, category, color, brand and https picture. It never sends emails or clothing sizes. Tests: `npm test`.
 
 ## Roles
 `Users.role` is `'user'` by default. `requireRole('admin')` in `src/auth.js` is ready if an admin-only route is ever needed.

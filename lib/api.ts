@@ -17,6 +17,42 @@ export type User = {
 	verified: boolean;
 	two_factor_enabled: boolean;
 	date_of_birth: string | null;
+	// Profile (from User_Profile). Lengths are always centimeters; measurement_unit is only for display.
+	// Optional because login answers with the account fields only; GET /auth/me fills these in.
+	height?: number | null;
+	chest?: number | null;
+	waist?: number | null;
+	hips?: number | null;
+	inseam?: number | null;
+	shoe_size?: string | null;
+	clothing_size?: ClothingSize | null;
+	fit_preference?: FitPreference | null;
+	measurement_unit?: MeasurementUnit;
+	preferences?: string | null;
+	profile_image?: string | null;
+};
+
+export const CLOTHING_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
+export type ClothingSize = (typeof CLOTHING_SIZES)[number];
+export type FitPreference = "slim" | "regular" | "relaxed";
+export type MeasurementUnit = "imperial" | "metric";
+
+// Fields PUT /auth/me accepts. Leave a field out to keep it; send null to clear an optional one.
+export type ProfileUpdate = {
+	first_name?: string;
+	last_name?: string;
+	date_of_birth?: string | null;
+	height?: number | null;
+	chest?: number | null;
+	waist?: number | null;
+	hips?: number | null;
+	inseam?: number | null;
+	shoe_size?: string | null;
+	clothing_size?: ClothingSize | null;
+	fit_preference?: FitPreference | null;
+	measurement_unit?: MeasurementUnit;
+	preferences?: string | null;
+	profile_image?: string | null;
 };
 
 export type Clothing = {
@@ -30,6 +66,8 @@ export type Clothing = {
 	image_url: string | null;
 	created_at: string;
 };
+
+export type ClothingItem = Clothing;
 
 export type ClothingInput = {
 	name: string;
@@ -49,12 +87,49 @@ export type Outfit = {
 	created_at: string;
 };
 
+// An outfit in the Community feed
+export type FeedOutfit = {
+	share_id: number;
+	outfit_id: number;
+	outfit_name: string;
+	description: string | null;
+	shared_at: string;
+	owner_name: string; // first name and last initial
+	is_mine: boolean;
+	items: Pick<Clothing, "clothing_id" | "name" | "category" | "color" | "brand" | "image_url">[];
+};
+
 export type SharedOutfit = {
 	share_id: number;
 	outfit_id: number;
 	outfit_name: string;
 	visibility: "public" | "private";
 	shared_at: string;
+};
+
+// Store search. Keep STORE_CATEGORIES the same as CATEGORIES in server/src/storeSearch.js.
+export const STORE_CATEGORIES = ["Tops", "Outerwear", "Dresses", "Shoes", "Bags", "Jewelry", "Watches", "Sunglasses"] as const;
+export type StoreCategory = (typeof STORE_CATEGORIES)[number];
+export type StoreGender = "women" | "men";
+export type StoreSort = "relevance" | "price_asc" | "price_desc";
+
+export type StoreProduct = {
+	id: string;
+	title: string;
+	brand: string | null;
+	category: string | null;
+	price: number | null; // US dollars
+	image_url: string | null;
+	store: string;
+	url: string | null;
+};
+
+export type StoreSearchInput = {
+	q: string;
+	category: StoreCategory | null;
+	gender: StoreGender | null; // null means both
+	sort: StoreSort;
+	maxPrice?: number;
 };
 
 export type RegisterInput = {
@@ -173,6 +248,34 @@ async function request<T>(
 // API endpoints
 
 export const api = {
+        // AI Wardrobe Advice
+        advice: (message: string, wardrobeItems: string[]) =>
+                request<{ reply: string }>("/ai/advice", {
+                        method: "POST",
+                        body: { message, wardrobeItems },
+                }),
+
+        // AI Outfit Preview
+        preview: (photoDataUrl: string, outfit: string) =>
+                request<{ imageBase64: string }>("/ai/preview", {
+                        method: "POST",
+                        body: { photoDataUrl, outfit },
+                }),
+
+        // Compatibility methods for existing screens
+        getClothing: () =>
+                request<Clothing[]>("/clothing"),
+
+        createOutfit: (
+                outfit_name: string,
+                description: string,
+                clothing_ids: number[],
+        ) =>
+                request<{ outfit_id: number }>("/outfits", {
+                        method: "POST",
+                        body: { outfit_name, description, clothing_ids },
+                }),
+
 	// Authentication
 
 	register: (input: RegisterInput) =>
@@ -271,7 +374,15 @@ export const api = {
 			body: { enabled, current_password: currentPassword },
 		}),
 
-	me: () => request<User & Record<string, unknown>>("/auth/me"),
+	me: () => request<User>("/auth/me"),
+
+	// Saves name, birthday, measurements and style details. Answers with the full updated user.
+	// Call this through useAuth().updateProfile so the rest of the app (e.g. the Home greeting) updates too.
+	updateProfile: (changes: ProfileUpdate) =>
+		request<{ message: string; user: User }>("/auth/me", {
+			method: "PUT",
+			body: changes,
+		}),
 
 	// Permanently deletes the account (server re-checks the password). The session is gone afterwards,
 	// so the saved token is forgotten too. Call this through useAuth().deleteAccount so the app logs out.
@@ -350,10 +461,31 @@ export const api = {
 			}),
 	},
 
+	// Store search. source "demo" means sample products, not real store listings.
+	store: {
+		search: ({ q, category, gender, sort, maxPrice }: StoreSearchInput) =>
+			request<{
+				source: "live" | "demo";
+				products: StoreProduct[];
+				similar: StoreProduct[]; // same kind of item in other colors
+			}>(
+				`/store/search?q=${encodeURIComponent(q)}&sort=${sort}` +
+					(category ? `&category=${category}` : "") +
+					(gender ? `&gender=${gender}` : "") +
+					(maxPrice !== undefined ? `&max_price=${maxPrice}` : ""),
+			),
+	},
+
 	// Outfit sharing
 
 	sharing: {
 		list: () => request<SharedOutfit[]>("/sharing"),
+
+		// Everyone's public outfits. Pass next_before from the last page to get the next one.
+		feed: (before?: number) =>
+			request<{ outfits: FeedOutfit[]; next_before: number | null }>(
+				`/sharing/feed${before !== undefined ? `?before=${before}` : ""}`,
+			),
 
 		set: (id: number, visibility: "public" | "private") =>
 			request(`/sharing/${id}`, {
