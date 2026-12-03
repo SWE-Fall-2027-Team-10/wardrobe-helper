@@ -54,7 +54,7 @@ wardrobe-helper/
 ├── lib/api.ts                    API client (reads EXPO_PUBLIC_API_URL)
 ├── navigation/MainTabs.tsx       Bottom tab navigator
 ├── screens/                      App screens
-│   ├── auth/                     Register, login, verification, forgot password
+│   ├── auth/                     Register, login, verification, forgot password, welcome screen
 │   ├── home/                     Home screen
 │   ├── wardrobe/                 Clothing, outfits, create outfit
 │   ├── community/                Shared outfits from other users
@@ -155,7 +155,7 @@ Fill these in `server/.env` only if you are working on that feature. Everything 
 | Setting | What it does | If left empty |
 |---|---|---|
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Sends verification, email-change, password-reset and 2FA codes to real inboxes | No real email is sent. The server log prints each code plus a link to view the email on Ethereal. |
-| `OPENAI_API_KEY` | AI Wardrobe Advice and AI Preview. Add this line yourself, because it is not in `env.example` yet. `OPENAI_TEXT_MODEL` and `OPENAI_IMAGE_MODEL` can override the default models. | The AI routes answer with error 503. |
+| `OPENAI_API_KEY`, `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL` | AI Wardrobe Advice and AI Preview. Set these in `server/.env`; the model settings have working defaults in `server/env.example`. | The AI routes answer with error 503 if the key is missing. |
 | `SERPAPI_KEY` | Real store listings in Store Search (key from serpapi.com) | Store Search returns free sample products. |
 | `PORT` | Port the API listens on | 3000 |
 | `SESSION_HOURS` | How long a login lasts | 24 |

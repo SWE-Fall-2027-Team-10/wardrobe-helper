@@ -5,6 +5,7 @@ import {
 	createContext,
 	useContext,
 	useEffect,
+	useCallback,
 	useState,
 	ReactNode,
 } from "react";
@@ -13,6 +14,8 @@ import { api, clearToken, getToken, ApiError, User, ProfileUpdate } from "./lib/
 
 type AuthContextValue = {
 	user: User | null; // null = logged out
+	showWelcome: boolean;
+	dismissWelcome: () => void;
 	// Resolves to a message (and stays logged out) when two-factor sign-in needs the emailed code:
 	// call again with the code. Resolves to null once logged in.
 	signIn: (email: string, password: string, code?: string) => Promise<string | null>;
@@ -36,6 +39,7 @@ export const useAuth = () => {
 // Provides authentication context to the app
 export function AuthProvider({ children }: { children: ReactNode }) {
 	const [user, setUser] = useState<User | null>(null);
+	const [showWelcome, setShowWelcome] = useState(false);
 	const [checkingSession, setCheckingSession] = useState(true);
 
 	// On startup, if a token was saved from an earlier login, ask the server who it belongs to.
@@ -59,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		const result = await api.login(email, password, code);
 		if ("twoFactorRequired" in result) return result.message;
 		setUser(result.user);
+		setShowWelcome(true);
 		return null;
 	};
 
@@ -75,12 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			// Token is cleared locally either way; nothing else to do.
 		}
 		setUser(null);
+		setShowWelcome(false);
 	};
 
 	// Throws (and keeps the user logged in) if the server refuses, e.g. a wrong password.
 	const deleteAccount = async (password: string) => {
 		await api.deleteAccount(password);
 		setUser(null);
+		setShowWelcome(false);
 	};
 
 	// Saves to the server, then swaps in the updated user so every screen sees the new name/measurements.
@@ -89,6 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		setUser(updated);
 		return updated;
 	};
+
+	const dismissWelcome = useCallback(() => setShowWelcome(false), []);
 
 	if (checkingSession) {
 		// Avoids flashing the login screen while the saved session is checked
@@ -106,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	}
 
 	return (
-		<AuthContext.Provider value={{ user, signIn, signOut, refreshUser, deleteAccount, updateProfile }}>
+		<AuthContext.Provider value={{ user, showWelcome, dismissWelcome, signIn, signOut, refreshUser, deleteAccount, updateProfile }}>
 			{children}
 		</AuthContext.Provider>
 	);
